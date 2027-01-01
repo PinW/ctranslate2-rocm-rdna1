@@ -36,8 +36,22 @@ namespace ctranslate2 {
         k_b = b.dim(-2);
       }
 
-      if (k_a != k_b)
-        throw std::invalid_argument("MatMul: k dimension of inputs a and b should match");
+      if (k_a != k_b) {
+        auto shape_to_string = [](const Shape& shape) {
+          std::string s = "[";
+          for (size_t i = 0; i < shape.size(); ++i) {
+            if (i > 0)
+              s += ",";
+            s += std::to_string(shape[i]);
+          }
+          return s + "]";
+        };
+        throw std::invalid_argument(
+          "MatMul: k dimension of inputs a and b should match (a shape "
+          + shape_to_string(a.shape()) + ", trans_a=" + (_trans_a ? "true" : "false")
+          + "; b shape " + shape_to_string(b.shape()) + ", trans_b=" + (_trans_b ? "true" : "false")
+          + ")");
+      }
 
       const dim_t k = k_a;
       const dim_t a_batch_size = a.size() / (m * k);

@@ -13,6 +13,7 @@ CTranslate2/third_party/
 tests/model_*/
 tests/truncated_*/
 tests/zero_layer_model/
+tests/synthetic_whisper/
 
 # Temp directories
 temp_wheels/
