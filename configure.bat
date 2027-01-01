@@ -1,17 +1,37 @@
 @echo off
-call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+REM Configure CTranslate2 with HIP for the GPU architectures in %CT2_HIP_ARCH%.
+REM Deletes any previous build directory.
+call "%~dp0env_setup.bat" || exit /b 1
 
-set ROCM=C:\PROGRA~1\AMD\ROCm\6.2
-set ROCM_PATH=%ROCM%
-set HIP_PATH=%ROCM%
-set HIP_PLATFORM=amd
-set HIP_DEVICE_LIB_PATH=%ROCM%\amdgcn\bitcode
-set CC=%ROCM%\bin\clang.exe
-set CXX=%ROCM%\bin\clang++.exe
-set PATH=%ROCM%\bin;%PATH%
-set INTEL_ROOT=C:\Users\pinwa\AppData\Local\Programs\Python\Python313\Library
+set "HIP_PATH_FWD=%HIP_PATH:\=/%"
+set "ONEDNN_ROOT_FWD=%ONEDNN_ROOT:\=/%"
 
-cd /d C:\Users\pinwa\projects\5700xt-rocm\CTranslate2
-rmdir /s /q build 2>nul
+REM Compile host and HIP code with the ROCm Clang toolchain.
+set "CC=%HIP_PATH%\bin\clang.exe"
+set "CXX=%HIP_PATH%\bin\clang++.exe"
 
-cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -S . -B build -DBUILD_CLI=OFF -DWITH_MKL=OFF -DWITH_DNNL=ON -DOPENMP_RUNTIME=INTEL -DWITH_HIP=ON -DCMAKE_HIP_ARCHITECTURES=gfx1010 -DCMAKE_HIP_COMPILER=C:/PROGRA~1/AMD/ROCm/6.2/bin/clang++.exe -DCMAKE_HIP_COMPILER_ROCM_ROOT=C:/PROGRA~1/AMD/ROCm/6.2 -DCMAKE_PREFIX_PATH="C:/PROGRA~1/AMD/ROCm/6.2;C:/Users/pinwa/projects/5700xt-rocm/onednn-install" "-DCMAKE_HIP_FLAGS=-D_MSVC_STL_DOOM_FUNCTION(mesg)=__builtin_trap()" "-DCMAKE_CXX_FLAGS=-fopenmp -D_MSVC_STL_DOOM_FUNCTION(mesg)=__builtin_trap()" -DINTEL_ROOT=C:/Users/pinwa/AppData/Local/Programs/Python/Python313/Library
+cd /d "%REPO_ROOT%\CTranslate2"
+if exist build rmdir /s /q build
+
+REM Notes:
+REM  - _MSVC_STL_DOOM_FUNCTION: MSVC 2026 (v14.50) STL headers use
+REM    __builtin_verbose_trap which ROCm Clang 19 does not support; mapping it
+REM    to __builtin_trap() keeps the build working on both MSVC 2022 and 2026.
+REM  - OPENMP_RUNTIME=NONE keeps the CPU backend single-threaded; set to INTEL
+REM    (requires the Intel OpenMP runtime: omp.h + libiomp5md) for multithreaded
+REM    CPU inference.
+cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ^
+  -S . -B build ^
+  -DBUILD_CLI=OFF ^
+  -DWITH_MKL=OFF ^
+  -DWITH_DNNL=ON ^
+  -DOPENMP_RUNTIME=NONE ^
+  -DWITH_HIP=ON ^
+  "-DCMAKE_HIP_ARCHITECTURES=%CT2_HIP_ARCH%" ^
+  -DCMAKE_HIP_COMPILER="%HIP_PATH_FWD%/bin/clang++.exe" ^
+  -DCMAKE_HIP_COMPILER_ROCM_ROOT="%HIP_PATH_FWD%" ^
+  -DCMAKE_PREFIX_PATH="%HIP_PATH_FWD%;%ONEDNN_ROOT_FWD%" ^
+  "-DCMAKE_HIP_FLAGS=-D_MSVC_STL_DOOM_FUNCTION(mesg)=__builtin_trap()" ^
+  "-DCMAKE_CXX_FLAGS=-D_MSVC_STL_DOOM_FUNCTION(mesg)=__builtin_trap()" || exit /b 1
+
+echo [OK] Configured for architectures: %CT2_HIP_ARCH%
